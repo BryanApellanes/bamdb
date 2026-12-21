@@ -1,4 +1,3 @@
-using System.Xml.Linq;
 using Bam;
 using Bam.Generators;
 
@@ -10,16 +9,40 @@ namespace BamDb
     /// </summary>
     public class DaoRepoGenerationContext
     {
+        /// <summary>
+        /// The configuration DAO generation builds and loads when none is given.
+        /// </summary>
+        public const string DefaultConfiguration = "Debug";
+
         public DaoRepoGenerationContext(DaoRepoGenerationConfig config, FileInfo configFile)
+            : this(config, configFile, DefaultConfiguration, new MsBuildTypeAssemblyLocator())
         {
+        }
+
+        /// <summary>
+        /// Resolves the context's paths. When a project file is found walking up from the config file, the type assembly
+        /// is the project's own build output for <paramref name="configuration"/>, as <paramref name="typeAssemblyLocator"/>
+        /// reports it (bamtk#330: never a fixed path pattern, which can name another checkout's or a stale DLL). With no
+        /// project file, the config's TypeAssembly is used as written.
+        /// </summary>
+        public DaoRepoGenerationContext(DaoRepoGenerationConfig config, FileInfo configFile, string configuration, ITypeAssemblyLocator typeAssemblyLocator)
+        {
+            if (string.IsNullOrWhiteSpace(configuration))
+            {
+                throw new ArgumentException("A build configuration is required.", nameof(configuration));
+            }
+
             OriginalConfig = config;
             ConfigFile = configFile;
+            Configuration = configuration;
             ProjectFile = DiscoverProject(configFile);
             ResolvedWriteSourceTo = ResolveWriteSourceTo(configFile, config.WriteSourceTo);
             ResolvedTypeAssembly = ProjectFile != null
-                ? DeriveTypeAssemblyPath(ProjectFile)
-                : new HomePath(config.TypeAssembly).Resolve();
+                ? typeAssemblyLocator.Locate(ProjectFile, configuration)
+                : ResolveConfigTypeAssembly(configFile, config.TypeAssembly);
         }
+
+        public string Configuration { get; }
 
         public DaoRepoGenerationConfig OriginalConfig { get; }
 
@@ -51,6 +74,30 @@ namespace BamDb
             };
         }
 
+        /// <summary>
+        /// Resolves a TypeAssembly given in a config file: <c>./</c> and <c>../</c> paths are relative to the config file's
+        /// directory (as WriteSourceTo's <c>./</c> is), <c>~/</c> is the home directory, and anything else is used as is.
+        /// </summary>
+        public static string ResolveConfigTypeAssembly(FileInfo configFile, string typeAssembly)
+        {
+            if (string.IsNullOrWhiteSpace(typeAssembly))
+            {
+                return typeAssembly;
+            }
+
+            if (typeAssembly.StartsWith("./") || typeAssembly.StartsWith("../"))
+            {
+                return Path.GetFullPath(Path.Combine(configFile.Directory!.FullName, typeAssembly));
+            }
+
+            if (typeAssembly.StartsWith("~/"))
+            {
+                return new HomePath(typeAssembly).Resolve();
+            }
+
+            return typeAssembly;
+        }
+
         private static string ResolveWriteSourceTo(FileInfo configFile, string writeSourceTo)
         {
             if (writeSourceTo.StartsWith("./"))
@@ -67,31 +114,6 @@ namespace BamDb
             }
 
             return writeSourceTo;
-        }
-
-        /// <summary>
-        /// Derives the TypeAssembly path from the project file's TargetFramework.
-        /// Pattern: ~/.bam/build/Debug/{projectName}/{targetFramework}/{projectName}.dll
-        /// </summary>
-        private static string DeriveTypeAssemblyPath(FileInfo projectFile)
-        {
-            string projectName = Path.GetFileNameWithoutExtension(projectFile.Name);
-            string targetFramework = ParseTargetFramework(projectFile) ?? "net10.0";
-            string homePath = $"~/.bam/build/Debug/{projectName}/{targetFramework}/{projectName}.dll";
-            return new HomePath(homePath).Resolve();
-        }
-
-        private static string? ParseTargetFramework(FileInfo projectFile)
-        {
-            try
-            {
-                XDocument doc = XDocument.Load(projectFile.FullName);
-                return doc.Descendants("TargetFramework").FirstOrDefault()?.Value;
-            }
-            catch
-            {
-                return null;
-            }
         }
 
         /// <summary>

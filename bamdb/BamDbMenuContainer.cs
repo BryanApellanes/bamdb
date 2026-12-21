@@ -82,6 +82,17 @@ namespace BamDb
                 config.WriteSourceTo = BamConsoleContext.Current.Arguments["o"];
             }
 
+            if (BamConsoleContext.Current.Arguments.Contains("config"))
+            {
+                // bamtk#330: a config's TypeAssembly names the project's own build output, relative to the config file.
+                config.TypeAssembly = DaoRepoGenerationContext.ResolveConfigTypeAssembly(new FileInfo(BamConsoleContext.Current.Arguments["config"]), config.TypeAssembly);
+            }
+
+            if (!File.Exists(config.TypeAssembly))
+            {
+                throw new FileNotFoundException($"TypeAssembly not found at {config.TypeAssembly}: build the project that produces it first.", config.TypeAssembly);
+            }
+
             HandlebarsSchemaRepositoryGenerator schemaRepositoryGenerator = new HandlebarsSchemaRepositoryGenerator(config);
             schemaRepositoryGenerator.GenerateSource();
             Message.PrintLine("Wrote source to {0}", config.WriteSourceTo);
@@ -105,8 +116,18 @@ namespace BamDb
                 }
             }
 
+            string configuration = DaoRepoGenerationContext.DefaultConfiguration;
+            if (BamConsoleContext.Current.Arguments.Contains("configuration"))
+            {
+                string configurationValue = BamConsoleContext.Current.Arguments["configuration"];
+                if (!string.IsNullOrEmpty(configurationValue))
+                {
+                    configuration = configurationValue;
+                }
+            }
+
             ILogger logger = Log.Default ?? new ConsoleLogger();
-            DaoRepoGenerationService service = new DaoRepoGenerationService(logger);
+            DaoRepoGenerationService service = new DaoRepoGenerationService(logger, configuration, new MsBuildTypeAssemblyLocator());
             service.RegenerateAll(rootDirectory);
         }
 

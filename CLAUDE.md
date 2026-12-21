@@ -16,7 +16,7 @@ dotnet test                               # Run tests
 dotnet publish -c Release -r linux-x64    # Publish (also: win-x64, osx-x64)
 ```
 
-Build output goes to `~/.bam/build/{Configuration}/bamdb/`.
+Build output goes to the project's own `bin/{Configuration}/` (bamtk#330 removed the shared `~/.bam/build` output, which every checkout overwrote).
 
 ### Running DAO Generation
 
@@ -57,7 +57,7 @@ Defined in `BamDbMenuContainer.cs` via `[ConsoleCommand]` and `[MenuItem]` attri
 
 DAO generation configs live in `bamdb/DaoRepoGenerationConfig/` (6 files). Format:
 ```yaml
-TypeAssembly: ~/.bam/build/Debug/bam.protocol.data/net8.0/bam.protocol.data.dll
+TypeAssembly: ../../../bam.protocol/bam.protocol.data/bin/Debug/net10.0/bam.protocol.data.dll   # ./ and ../ are relative to this file
 SchemaName: ServerSessionSchema
 FromNamespace: Bam.Protocol.Data.Server
 WriteSourceTo: ../Generated_Dao

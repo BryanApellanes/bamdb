@@ -1,4 +1,4 @@
-﻿TypeAssembly: ~/.bam/build/Debug/bam.protocol.data/net10.0/bam.protocol.data.dll
+﻿TypeAssembly: ../../../bam.protocol/bam.protocol.data/bin/Debug/net10.0/bam.protocol.data.dll
 SchemaName: CommonSchema
 FromNamespace: Bam.Protocol.Data.Common
 WriteSourceTo: ./Generated_Dao

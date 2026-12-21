@@ -75,7 +75,7 @@ Constructed from `(DaoRepoGenerationConfig config, FileInfo configFile)`. Expose
 - `ConfigFile` — the yaml file location
 - `ProjectFile` — discovered `.csproj` (`FileInfo?`), found by walking up from config file
 - `ResolvedWriteSourceTo` — absolute path: `./` resolved against config dir, `~/` via HomePath, else as-is
-- `ResolvedTypeAssembly` — derived from csproj: `~/.bam/build/Debug/{projectName}/{targetFramework}/{projectName}.dll`
+- `ResolvedTypeAssembly` — the discovered csproj's `TargetPath` for the chosen configuration, as `dotnet msbuild -getProperty:TargetPath` reports it (bamtk#330; it was a fixed `~/.bam/build/Debug/...` pattern, which could name another checkout's or a stale DLL). With no csproj, the config's TypeAssembly, `./` and `../` relative to the config file.
 
 **Key method — `ToResolvedConfig()`**: Returns a new `DaoRepoGenerationConfig` with absolute paths set, suitable for passing to `HandlebarsSchemaRepositoryGenerator`. Copies only the properties the generator actually uses (`TypeAssembly`, `SchemaName`, `FromNamespace`, `WriteSourceTo`, `CheckForIds`, `UseAsync`, `UseInheritanceSchema`, `WarningsAsErrors`).
 
