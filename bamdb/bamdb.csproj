@@ -13,39 +13,16 @@
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
     <Description>Core of the Bam Framework for .NET</Description>
     <PackageVersion>2.0.0</PackageVersion>
-    <IntermediatePackDir Condition=" '$(OS)' == 'Windows_NT' ">$(HOMEDRIVE)$(HOMEPATH)/.bam/build/pack/$(Configuration)/$(MSBuildThisFileName)/</IntermediatePackDir>
-    <IntermediatePackDir Condition=" '$(OS)' == 'UNIX' ">$(HOME)/.bam/build/pack/$(Configuration)/$(MSBuildThisFileName)/</IntermediatePackDir>
+    <IntermediatePackDir>$(MSBuildProjectDirectory)/obj/pack/$(Configuration)/$(MSBuildThisFileName)/</IntermediatePackDir>
     <PublishDir>$(IntermediatePackDir)$(TargetFramework)/</PublishDir>
     <NuspecProperties>publishDir=$([MSBuild]::NormalizeDirectory($(IntermediatePackDir)))</NuspecProperties>
     <NoPackageAnalysis>true</NoPackageAnalysis>
     <NuspecFile>bamdb.nuspec</NuspecFile>
   </PropertyGroup>
-  <PropertyGroup>
-    <OutputPath Condition=" '$(OS)' == 'Windows_NT' ">$(HOMEDRIVE)$(HOMEPATH)\.bam\build\$(Configuration)\$(MSBuildThisFileName)\</OutputPath>
-    <OutputPath Condition=" '$(OS)' == 'UNIX' ">$(HOME)\.bam\build\$(Configuration)\$(MSBuildThisFileName)\</OutputPath>
-  </PropertyGroup>
   <ItemGroup>
     <Compile Remove="_legacy\**" />
     <EmbeddedResource Remove="_legacy\**" />
     <None Remove="_legacy\**" />
-    <None Update="DaoRepoGenerationConfig\bam.protocol.data.server.dao-repo-gen.yaml">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
-    <None Update="DaoRepoGenerationConfig\bam.blobs.distributed.dao-repo-gen.yaml">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
-    <None Update="DaoRepoGenerationConfig\bam.protocol.data.client.dao-repo-gen.yaml">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
-    <None Update="DaoRepoGenerationConfig\bam.protocol.data.profile.dao-repo-gen.yaml">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
-    <None Update="DaoRepoGenerationConfig\bam.protocol.data.private.dao-repo-gen.yaml">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
-    <None Update="DaoRepoGenerationConfig\bam.protocol.data.common.dao-repo-gen.yaml">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="$(BamFrameworkRoot)bam.base\bam.base\bam.base.csproj" />

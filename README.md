@@ -113,7 +113,7 @@ dotnet run --project bamdb.csproj -- /generateSchemaRepository --config ./my-con
 ### Example DaoRepoGenerationConfig YAML
 
 ```yaml
-TypeAssembly: ~/.bam/build/Debug/my.project/net10.0/my.project.dll
+TypeAssembly: ../my.project/my.project.csproj   # a project, resolved to its own output for --configuration (default Debug), or a DLL path; ./ and ../ are relative to this file
 SchemaName: MySchema
 FromNamespace: MyApp.Data.Models
 ToNamespace: MyApp.Data.Models.Dao

@@ -1,4 +1,4 @@
-﻿TypeAssembly: ~/.bam/build/Debug/bam.blobs.distributed/net10.0/bam.blobs.distributed.dll
+﻿TypeAssembly: ../../../bamfs/bam.blobs.distributed/bam.blobs.distributed.csproj
 SchemaName: DistributedBlobData
 FromNamespace: Bam.Blobs.Data.Distributed
 WriteSourceTo: ./Generated.Dao

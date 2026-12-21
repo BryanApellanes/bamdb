@@ -12,10 +12,24 @@ namespace BamDb
         private readonly ILogger _logger;
         private readonly HashSet<string> _builtProjects = new(StringComparer.OrdinalIgnoreCase);
 
+        private readonly ITypeAssemblyLocator _typeAssemblyLocator;
+
         public DaoRepoGenerationService(ILogger logger)
+            : this(logger, DaoRepoGenerationContext.DefaultConfiguration, new MsBuildTypeAssemblyLocator())
+        {
+        }
+
+        public DaoRepoGenerationService(ILogger logger, string configuration, ITypeAssemblyLocator typeAssemblyLocator)
         {
             _logger = logger;
+            Configuration = configuration;
+            _typeAssemblyLocator = typeAssemblyLocator;
         }
+
+        /// <summary>
+        /// The build configuration each project is built in, and whose output the generator loads.
+        /// </summary>
+        public string Configuration { get; }
 
         public void RegenerateAll(string rootDirectory)
         {
@@ -28,7 +42,7 @@ namespace BamDb
 
             Message.PrintLine("Scanning for *.dao-repo-gen.yaml in {0}...", rootDir.FullName);
 
-            FileInfo[] configFiles = rootDir.GetFiles("*.dao-repo-gen.yaml", SearchOption.AllDirectories);
+            FileInfo[] configFiles = FindConfigFiles(rootDir);
             if (configFiles.Length == 0)
             {
                 Message.PrintLine("No *.dao-repo-gen.yaml files found.");
@@ -60,7 +74,7 @@ namespace BamDb
         private void ProcessConfigFile(FileInfo configFile)
         {
             DaoRepoGenerationConfig config = DaoRepoGenerationConfig.ReadFrom(configFile);
-            DaoRepoGenerationContext context = new DaoRepoGenerationContext(config, configFile);
+            DaoRepoGenerationContext context = new DaoRepoGenerationContext(config, configFile, Configuration, _typeAssemblyLocator);
 
             if (context.ProjectFile == null)
             {
@@ -77,12 +91,7 @@ namespace BamDb
                 return;
             }
 
-            if (!File.Exists(context.ResolvedTypeAssembly))
-            {
-                Message.PrintLine("  Warning: TypeAssembly not found at {0}", ConsoleColor.Yellow, context.ResolvedTypeAssembly);
-                Message.PrintLine("  Expected path derived from {0}", ConsoleColor.Yellow, context.ProjectFile.FullName);
-                return;
-            }
+            EnsureTypeAssemblyExists(context);
 
             DaoRepoGenerationConfig resolvedConfig = context.ToResolvedConfig();
             Message.PrintLine("  Generating DAO source to {0}", resolvedConfig.WriteSourceTo);
@@ -107,7 +116,7 @@ namespace BamDb
             ProcessStartInfo startInfo = new ProcessStartInfo
             {
                 FileName = "dotnet",
-                Arguments = $"build \"{projectPath}\"",
+                Arguments = $"build \"{projectPath}\" -c {Configuration}",
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,
@@ -124,6 +133,39 @@ namespace BamDb
             _builtProjects.Add(projectPath);
             Message.PrintLine("  Build succeeded.");
             return true;
+        }
+
+        /// <summary>
+        /// Finds every <c>*.dao-repo-gen.yaml</c> under <paramref name="rootDir"/>, skipping anything under a <c>bin</c> or
+        /// <c>obj</c> directory: those are build-output copies, not configs (bamtk#330 put build output inside the checkout).
+        /// </summary>
+        public static FileInfo[] FindConfigFiles(DirectoryInfo rootDir)
+        {
+            string root = rootDir.FullName.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            return rootDir.GetFiles("*.dao-repo-gen.yaml", SearchOption.AllDirectories)
+                .Where(file => !IsUnderBuildOutput(Path.GetRelativePath(root, file.DirectoryName!)))
+                .OrderBy(file => file.FullName, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+        }
+
+        private static bool IsUnderBuildOutput(string relativeDirectory)
+        {
+            string[] segments = relativeDirectory.Split(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar }, StringSplitOptions.RemoveEmptyEntries);
+            return segments.Any(segment => string.Equals(segment, "bin", StringComparison.OrdinalIgnoreCase) || string.Equals(segment, "obj", StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
+        /// Fails when the project's build output isn't where MSBuild says it is, rather than generating from nothing or
+        /// from a DLL another build left behind.
+        /// </summary>
+        public static void EnsureTypeAssemblyExists(DaoRepoGenerationContext context)
+        {
+            if (!File.Exists(context.ResolvedTypeAssembly))
+            {
+                throw new FileNotFoundException(
+                    $"TypeAssembly not found at {context.ResolvedTypeAssembly}: build {context.ProjectFile?.FullName ?? context.ConfigFile.FullName} in {context.Configuration} first.",
+                    context.ResolvedTypeAssembly);
+            }
         }
 
         private void OutputWarnings(HandlebarsSchemaRepositoryGenerator generator)

@@ -1,4 +1,3 @@
-using System.Xml.Linq;
 using Bam;
 using Bam.Generators;
 
@@ -10,16 +9,40 @@ namespace BamDb
     /// </summary>
     public class DaoRepoGenerationContext
     {
+        /// <summary>
+        /// The configuration DAO generation builds and loads when none is given.
+        /// </summary>
+        public const string DefaultConfiguration = "Debug";
+
         public DaoRepoGenerationContext(DaoRepoGenerationConfig config, FileInfo configFile)
+            : this(config, configFile, DefaultConfiguration, new MsBuildTypeAssemblyLocator())
         {
+        }
+
+        /// <summary>
+        /// Resolves the context's paths. When a project file is found walking up from the config file, the type assembly
+        /// is the project's own build output for <paramref name="configuration"/>, as <paramref name="typeAssemblyLocator"/>
+        /// reports it (bamtk#330: never a fixed path pattern, which can name another checkout's or a stale DLL). With no
+        /// project file, the config's TypeAssembly is used as written.
+        /// </summary>
+        public DaoRepoGenerationContext(DaoRepoGenerationConfig config, FileInfo configFile, string configuration, ITypeAssemblyLocator typeAssemblyLocator)
+        {
+            if (string.IsNullOrWhiteSpace(configuration))
+            {
+                throw new ArgumentException("A build configuration is required.", nameof(configuration));
+            }
+
             OriginalConfig = config;
             ConfigFile = configFile;
+            Configuration = configuration;
             ProjectFile = DiscoverProject(configFile);
             ResolvedWriteSourceTo = ResolveWriteSourceTo(configFile, config.WriteSourceTo);
             ResolvedTypeAssembly = ProjectFile != null
-                ? DeriveTypeAssemblyPath(ProjectFile)
-                : new HomePath(config.TypeAssembly).Resolve();
+                ? EnsureNotSharedBuildOutput(typeAssemblyLocator.Locate(ProjectFile, configuration))
+                : ResolveTypeAssembly(configFile, config.TypeAssembly, configuration, typeAssemblyLocator);
         }
+
+        public string Configuration { get; }
 
         public DaoRepoGenerationConfig OriginalConfig { get; }
 
@@ -51,6 +74,76 @@ namespace BamDb
             };
         }
 
+        /// <summary>
+        /// Resolves a TypeAssembly given in a config file: <c>./</c> and <c>../</c> paths are relative to the config file's
+        /// directory (as WriteSourceTo's <c>./</c> is), <c>~/</c> is the home directory, and anything else is used as is.
+        /// </summary>
+        public static string ResolveConfigTypeAssembly(FileInfo configFile, string typeAssembly)
+        {
+            if (string.IsNullOrWhiteSpace(typeAssembly))
+            {
+                return typeAssembly;
+            }
+
+            if (typeAssembly.StartsWith("./") || typeAssembly.StartsWith("../"))
+            {
+                return Path.GetFullPath(Path.Combine(configFile.Directory!.FullName, typeAssembly));
+            }
+
+            if (typeAssembly.StartsWith("~/"))
+            {
+                return new HomePath(typeAssembly).Resolve();
+            }
+
+            return typeAssembly;
+        }
+
+        /// <summary>
+        /// Resolves a config's TypeAssembly for <paramref name="configuration"/>. When it names a <c>.csproj</c>, the locator
+        /// reports that project's own output in that configuration (bamtk#330: a config never hard-codes <c>bin/Debug/{tfm}</c>);
+        /// otherwise it is a DLL path, resolved by <see cref="ResolveConfigTypeAssembly"/>.
+        /// </summary>
+        public static string ResolveTypeAssembly(FileInfo configFile, string typeAssembly, string configuration, ITypeAssemblyLocator typeAssemblyLocator)
+        {
+            string resolved = ResolveConfigTypeAssembly(configFile, typeAssembly);
+            if (!string.IsNullOrWhiteSpace(resolved) && resolved.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
+            {
+                resolved = typeAssemblyLocator.Locate(new FileInfo(resolved), configuration);
+            }
+
+            return EnsureNotSharedBuildOutput(resolved);
+        }
+
+        /// <summary>
+        /// Refuses a type assembly under the account-wide <c>~/.bam/build</c>: every checkout and worktree writes there, so
+        /// the DLL may be another checkout's, stale, or tampered with (bamtk#330). Returns <paramref name="typeAssembly"/>
+        /// when it is elsewhere.
+        /// </summary>
+        public static string EnsureNotSharedBuildOutput(string typeAssembly)
+        {
+            return EnsureNotSharedBuildOutput(typeAssembly, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        }
+
+        /// <summary>
+        /// <see cref="EnsureNotSharedBuildOutput(string)"/> against an explicit home directory.
+        /// </summary>
+        public static string EnsureNotSharedBuildOutput(string typeAssembly, string homeDirectory)
+        {
+            if (string.IsNullOrWhiteSpace(typeAssembly) || string.IsNullOrWhiteSpace(homeDirectory))
+            {
+                return typeAssembly;
+            }
+
+            string shared = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(homeDirectory, ".bam", "build"))) + Path.DirectorySeparatorChar;
+            string full = Path.GetFullPath(typeAssembly);
+            if (full.StartsWith(shared, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException($"TypeAssembly {full} is under the account-shared {shared}, which any checkout or build can overwrite (bamtk#330). Build the project into its own output (remove its OutputPath override) and load that instead.");
+            }
+
+            return typeAssembly;
+        }
+
         private static string ResolveWriteSourceTo(FileInfo configFile, string writeSourceTo)
         {
             if (writeSourceTo.StartsWith("./"))
@@ -67,31 +160,6 @@ namespace BamDb
             }
 
             return writeSourceTo;
-        }
-
-        /// <summary>
-        /// Derives the TypeAssembly path from the project file's TargetFramework.
-        /// Pattern: ~/.bam/build/Debug/{projectName}/{targetFramework}/{projectName}.dll
-        /// </summary>
-        private static string DeriveTypeAssemblyPath(FileInfo projectFile)
-        {
-            string projectName = Path.GetFileNameWithoutExtension(projectFile.Name);
-            string targetFramework = ParseTargetFramework(projectFile) ?? "net10.0";
-            string homePath = $"~/.bam/build/Debug/{projectName}/{targetFramework}/{projectName}.dll";
-            return new HomePath(homePath).Resolve();
-        }
-
-        private static string? ParseTargetFramework(FileInfo projectFile)
-        {
-            try
-            {
-                XDocument doc = XDocument.Load(projectFile.FullName);
-                return doc.Descendants("TargetFramework").FirstOrDefault()?.Value;
-            }
-            catch
-            {
-                return null;
-            }
         }
 
         /// <summary>

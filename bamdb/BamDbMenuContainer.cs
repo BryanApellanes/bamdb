@@ -82,11 +82,36 @@ namespace BamDb
                 config.WriteSourceTo = BamConsoleContext.Current.Arguments["o"];
             }
 
+            // bamtk#330: a config's TypeAssembly names the project (or its DLL) relative to the config file; a project is
+            // resolved to its own output in the requested configuration, and nothing under ~/.bam/build is loaded.
+            config.TypeAssembly = ResolveGenerateSchemaRepositoryTypeAssembly(
+                BamConsoleContext.Current.Arguments.Contains("config") ? BamConsoleContext.Current.Arguments["config"] : null,
+                BamConsoleContext.Current.Arguments.Contains("configuration") ? BamConsoleContext.Current.Arguments["configuration"] : null,
+                config.TypeAssembly,
+                new MsBuildTypeAssemblyLocator());
+
+            if (!File.Exists(config.TypeAssembly))
+            {
+                throw new FileNotFoundException($"TypeAssembly not found at {config.TypeAssembly}: build the project that produces it first.", config.TypeAssembly);
+            }
+
             HandlebarsSchemaRepositoryGenerator schemaRepositoryGenerator = new HandlebarsSchemaRepositoryGenerator(config);
             schemaRepositoryGenerator.GenerateSource();
             Message.PrintLine("Wrote source to {0}", config.WriteSourceTo);
         }
         
+        /// <summary>
+        /// Resolves the TypeAssembly <c>--gsr</c> loads: relative to the <c>--config</c> file, or to
+        /// <see cref="DaoRepoGenerationConfig.DefaultFilePath"/> without one; a project in <c>--configuration</c>
+        /// (default <see cref="DaoRepoGenerationContext.DefaultConfiguration"/>); never under <c>~/.bam/build</c>.
+        /// </summary>
+        public static string ResolveGenerateSchemaRepositoryTypeAssembly(string? configArgument, string? configurationArgument, string typeAssembly, ITypeAssemblyLocator typeAssemblyLocator)
+        {
+            string configPath = string.IsNullOrWhiteSpace(configArgument) ? DaoRepoGenerationConfig.DefaultFilePath : configArgument;
+            string configuration = string.IsNullOrWhiteSpace(configurationArgument) ? DaoRepoGenerationContext.DefaultConfiguration : configurationArgument;
+            return DaoRepoGenerationContext.ResolveTypeAssembly(new FileInfo(configPath), typeAssembly, configuration, typeAssemblyLocator);
+        }
+
         /// <summary>
         /// Regenerates all DAO code by recursively scanning for *.dao-repo-gen.yaml files,
         /// discovering their owning .csproj, building the project, and generating source.
@@ -105,8 +130,18 @@ namespace BamDb
                 }
             }
 
+            string configuration = DaoRepoGenerationContext.DefaultConfiguration;
+            if (BamConsoleContext.Current.Arguments.Contains("configuration"))
+            {
+                string configurationValue = BamConsoleContext.Current.Arguments["configuration"];
+                if (!string.IsNullOrEmpty(configurationValue))
+                {
+                    configuration = configurationValue;
+                }
+            }
+
             ILogger logger = Log.Default ?? new ConsoleLogger();
-            DaoRepoGenerationService service = new DaoRepoGenerationService(logger);
+            DaoRepoGenerationService service = new DaoRepoGenerationService(logger, configuration, new MsBuildTypeAssemblyLocator());
             service.RegenerateAll(rootDirectory);
         }
 
