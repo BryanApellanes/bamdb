@@ -42,7 +42,7 @@ namespace BamDb
 
             Message.PrintLine("Scanning for *.dao-repo-gen.yaml in {0}...", rootDir.FullName);
 
-            FileInfo[] configFiles = rootDir.GetFiles("*.dao-repo-gen.yaml", SearchOption.AllDirectories);
+            FileInfo[] configFiles = FindConfigFiles(rootDir);
             if (configFiles.Length == 0)
             {
                 Message.PrintLine("No *.dao-repo-gen.yaml files found.");
@@ -133,6 +133,25 @@ namespace BamDb
             _builtProjects.Add(projectPath);
             Message.PrintLine("  Build succeeded.");
             return true;
+        }
+
+        /// <summary>
+        /// Finds every <c>*.dao-repo-gen.yaml</c> under <paramref name="rootDir"/>, skipping anything under a <c>bin</c> or
+        /// <c>obj</c> directory: those are build-output copies, not configs (bamtk#330 put build output inside the checkout).
+        /// </summary>
+        public static FileInfo[] FindConfigFiles(DirectoryInfo rootDir)
+        {
+            string root = rootDir.FullName.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            return rootDir.GetFiles("*.dao-repo-gen.yaml", SearchOption.AllDirectories)
+                .Where(file => !IsUnderBuildOutput(Path.GetRelativePath(root, file.DirectoryName!)))
+                .OrderBy(file => file.FullName, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+        }
+
+        private static bool IsUnderBuildOutput(string relativeDirectory)
+        {
+            string[] segments = relativeDirectory.Split(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar }, StringSplitOptions.RemoveEmptyEntries);
+            return segments.Any(segment => string.Equals(segment, "bin", StringComparison.OrdinalIgnoreCase) || string.Equals(segment, "obj", StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>

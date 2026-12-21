@@ -143,6 +143,59 @@ namespace BamDb.Tests
             .UnlessItFailed();
         }
 
+        [UnitTest]
+        public void SkipConfigCopiesUnderBinAndObj()
+        {
+            When.A<DirectoryInfo>("scans a tree with configs in source, bin/ and obj/",
+                NewTempDirectory(),
+                (root) =>
+                {
+                    DirectoryInfo source = root.CreateSubdirectory(Path.Combine("proj", "Data"));
+                    DirectoryInfo bin = root.CreateSubdirectory(Path.Combine("proj", "bin", "Release", "net10.0", "Data"));
+                    DirectoryInfo obj = root.CreateSubdirectory(Path.Combine("proj", "obj", "Debug"));
+                    string kept = Path.Combine(source.FullName, "a.dao-repo-gen.yaml");
+                    File.WriteAllText(kept, "TypeAssembly: x");
+                    File.WriteAllText(Path.Combine(bin.FullName, "a.dao-repo-gen.yaml"), "TypeAssembly: x");
+                    File.WriteAllText(Path.Combine(obj.FullName, "b.dao-repo-gen.yaml"), "TypeAssembly: x");
+                    FileInfo[] found = DaoRepoGenerationService.FindConfigFiles(root);
+                    return new ScanOutcome(found.Length, found.Length == 1 ? found[0].FullName : string.Empty, kept);
+                })
+            .TheTest
+            .ShouldPass<ScanOutcome>((because, outcome) =>
+            {
+                because.ItsTrue($"only the source config is found ({outcome.Count})", outcome.Count == 1);
+                because.ItsTrue("the found config is the source one", string.Equals(outcome.Found, outcome.Expected, StringComparison.OrdinalIgnoreCase));
+            })
+            .SoBeHappy()
+            .UnlessItFailed();
+        }
+
+        [UnitTest]
+        public void LocateAProjectNamedAsTheTypeAssemblyInTheGivenConfiguration()
+        {
+            When.A<RecordingTypeAssemblyLocator>("resolves a TypeAssembly that names a .csproj, in Release",
+                new RecordingTypeAssemblyLocator(),
+                (locator) =>
+                {
+                    FileInfo configFile = new FileInfo(Path.Combine(Path.GetTempPath(), "bamdb-tests", "d", "Data", "z.dao-repo-gen.yaml"));
+                    string resolved = DaoRepoGenerationContext.ResolveTypeAssembly(configFile, "../lib/lib.csproj", "Release", locator);
+                    string dll = Path.Combine(Path.GetTempPath(), "bamdb-tests", "given.dll");
+                    string passedThrough = DaoRepoGenerationContext.ResolveTypeAssembly(configFile, dll, "Release", new RecordingTypeAssemblyLocator());
+                    return new ProjectTypeAssemblyOutcome(resolved, locator.ProjectPath, locator.Configuration,
+                        Path.GetFullPath(Path.Combine(Path.GetTempPath(), "bamdb-tests", "d", "lib", "lib.csproj")), passedThrough, dll);
+                })
+            .TheTest
+            .ShouldPass<ProjectTypeAssemblyOutcome>((because, outcome) =>
+            {
+                because.ItsTrue("a .csproj resolves to the locator's answer", outcome.Resolved == RecordingTypeAssemblyLocator.Answer);
+                because.ItsTrue("the locator was asked about the project, relative to the config", string.Equals(outcome.LocatorProject, outcome.ExpectedProject, StringComparison.OrdinalIgnoreCase));
+                because.ItsTrue("the locator was asked for Release", outcome.LocatorConfiguration == "Release");
+                because.ItsTrue("a DLL path is used as written", outcome.PassedThrough == outcome.GivenDll);
+            })
+            .SoBeHappy()
+            .UnlessItFailed();
+        }
+
         private static DirectoryInfo NewTempDirectory()
         {
             DirectoryInfo dir = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "bamdb-tests", Guid.NewGuid().ToString("N")));
@@ -175,5 +228,9 @@ namespace BamDb.Tests
         private sealed record MsBuildOutcome(string Located, string Expected);
 
         private sealed record RelativeOutcome(string Resolved, string Expected);
+
+        private sealed record ScanOutcome(int Count, string Found, string Expected);
+
+        private sealed record ProjectTypeAssemblyOutcome(string Resolved, string? LocatorProject, string? LocatorConfiguration, string ExpectedProject, string PassedThrough, string GivenDll);
     }
 }

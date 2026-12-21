@@ -84,8 +84,12 @@ namespace BamDb
 
             if (BamConsoleContext.Current.Arguments.Contains("config"))
             {
-                // bamtk#330: a config's TypeAssembly names the project's own build output, relative to the config file.
-                config.TypeAssembly = DaoRepoGenerationContext.ResolveConfigTypeAssembly(new FileInfo(BamConsoleContext.Current.Arguments["config"]), config.TypeAssembly);
+                // bamtk#330: a config's TypeAssembly names the project (or its DLL) relative to the config file; a project is
+                // resolved to its own output in the requested configuration.
+                string configuration = BamConsoleContext.Current.Arguments.Contains("configuration")
+                    ? BamConsoleContext.Current.Arguments["configuration"]
+                    : DaoRepoGenerationContext.DefaultConfiguration;
+                config.TypeAssembly = DaoRepoGenerationContext.ResolveTypeAssembly(new FileInfo(BamConsoleContext.Current.Arguments["config"]), config.TypeAssembly, configuration, new MsBuildTypeAssemblyLocator());
             }
 
             if (!File.Exists(config.TypeAssembly))

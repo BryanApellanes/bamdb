@@ -39,7 +39,7 @@ namespace BamDb
             ResolvedWriteSourceTo = ResolveWriteSourceTo(configFile, config.WriteSourceTo);
             ResolvedTypeAssembly = ProjectFile != null
                 ? typeAssemblyLocator.Locate(ProjectFile, configuration)
-                : ResolveConfigTypeAssembly(configFile, config.TypeAssembly);
+                : ResolveTypeAssembly(configFile, config.TypeAssembly, configuration, typeAssemblyLocator);
         }
 
         public string Configuration { get; }
@@ -96,6 +96,22 @@ namespace BamDb
             }
 
             return typeAssembly;
+        }
+
+        /// <summary>
+        /// Resolves a config's TypeAssembly for <paramref name="configuration"/>. When it names a <c>.csproj</c>, the locator
+        /// reports that project's own output in that configuration (bamtk#330: a config never hard-codes <c>bin/Debug/{tfm}</c>);
+        /// otherwise it is a DLL path, resolved by <see cref="ResolveConfigTypeAssembly"/>.
+        /// </summary>
+        public static string ResolveTypeAssembly(FileInfo configFile, string typeAssembly, string configuration, ITypeAssemblyLocator typeAssemblyLocator)
+        {
+            string resolved = ResolveConfigTypeAssembly(configFile, typeAssembly);
+            if (!string.IsNullOrWhiteSpace(resolved) && resolved.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
+            {
+                return typeAssemblyLocator.Locate(new FileInfo(resolved), configuration);
+            }
+
+            return resolved;
         }
 
         private static string ResolveWriteSourceTo(FileInfo configFile, string writeSourceTo)

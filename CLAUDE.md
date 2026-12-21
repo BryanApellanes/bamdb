@@ -22,7 +22,7 @@ Build output goes to the project's own `bin/{Configuration}/` (bamtk#330 removed
 
 Generate schema repository from a YAML config:
 ```bash
-dotnet run --project bamdb -- --gsr --config=./DaoRepoGenerationConfig/<config>.yaml --o=<output-path>
+dotnet run --project bamdb -- --gsr --config=./DaoRepoGenerationConfig/<config>.yaml --o=<output-path> [--configuration=Release]
 ```
 
 VS launch profiles in `bamdb/Properties/launchSettings.json` provide preset regen commands (e.g., `regen-protocol-server`).
@@ -57,7 +57,7 @@ Defined in `BamDbMenuContainer.cs` via `[ConsoleCommand]` and `[MenuItem]` attri
 
 DAO generation configs live in `bamdb/DaoRepoGenerationConfig/` (6 files). Format:
 ```yaml
-TypeAssembly: ../../../bam.protocol/bam.protocol.data/bin/Debug/net10.0/bam.protocol.data.dll   # ./ and ../ are relative to this file
+TypeAssembly: ../../../bam.protocol/bam.protocol.data/bam.protocol.data.csproj   # a project (or a DLL); ./ and ../ are relative to this file
 SchemaName: ServerSessionSchema
 FromNamespace: Bam.Protocol.Data.Server
 WriteSourceTo: ../Generated_Dao

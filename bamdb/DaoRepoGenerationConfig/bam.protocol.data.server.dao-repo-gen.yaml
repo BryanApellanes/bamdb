@@ -1,4 +1,4 @@
-﻿TypeAssembly: ../../../bam.protocol/bam.protocol.data/bin/Debug/net10.0/bam.protocol.data.dll
+﻿TypeAssembly: ../../../bam.protocol/bam.protocol.data/bam.protocol.data.csproj
 SchemaName: ServerSessionSchema
 FromNamespace: Bam.Protocol.Data.Server
 WriteSourceTo: ../Generated_Dao
