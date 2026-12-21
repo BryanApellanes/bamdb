@@ -82,15 +82,15 @@ namespace BamDb
                 config.WriteSourceTo = BamConsoleContext.Current.Arguments["o"];
             }
 
-            if (BamConsoleContext.Current.Arguments.Contains("config"))
-            {
-                // bamtk#330: a config's TypeAssembly names the project (or its DLL) relative to the config file; a project is
-                // resolved to its own output in the requested configuration.
-                string configuration = BamConsoleContext.Current.Arguments.Contains("configuration")
-                    ? BamConsoleContext.Current.Arguments["configuration"]
-                    : DaoRepoGenerationContext.DefaultConfiguration;
-                config.TypeAssembly = DaoRepoGenerationContext.ResolveTypeAssembly(new FileInfo(BamConsoleContext.Current.Arguments["config"]), config.TypeAssembly, configuration, new MsBuildTypeAssemblyLocator());
-            }
+            // bamtk#330: a config's TypeAssembly names the project (or its DLL) relative to the config file; a project is
+            // resolved to its own output in the requested configuration, and nothing under ~/.bam/build is loaded.
+            string configPath = BamConsoleContext.Current.Arguments.Contains("config")
+                ? BamConsoleContext.Current.Arguments["config"]
+                : DaoRepoGenerationConfig.DefaultFilePath;
+            string configuration = BamConsoleContext.Current.Arguments.Contains("configuration")
+                ? BamConsoleContext.Current.Arguments["configuration"]
+                : DaoRepoGenerationContext.DefaultConfiguration;
+            config.TypeAssembly = DaoRepoGenerationContext.ResolveTypeAssembly(new FileInfo(configPath), config.TypeAssembly, configuration, new MsBuildTypeAssemblyLocator());
 
             if (!File.Exists(config.TypeAssembly))
             {

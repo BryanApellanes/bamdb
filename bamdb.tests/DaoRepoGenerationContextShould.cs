@@ -196,6 +196,68 @@ namespace BamDb.Tests
             .UnlessItFailed();
         }
 
+        [UnitTest]
+        public void RefuseATypeAssemblyUnderTheSharedBuildFolder()
+        {
+            When.A<SharedOutputLocator>("resolves to a DLL under ~/.bam/build, through a project and as written",
+                new SharedOutputLocator(),
+                (locator) =>
+                {
+                    DirectoryInfo projectDir = NewTempDirectory();
+                    File.WriteAllText(Path.Combine(projectDir.FullName, "shared.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+                    FileInfo configFile = new FileInfo(Path.Combine(projectDir.FullName, "shared.dao-repo-gen.yaml"));
+                    DaoRepoGenerationConfig config = new DaoRepoGenerationConfig { WriteSourceTo = "./Generated" };
+                    string contextMessage = string.Empty;
+                    try
+                    {
+                        new DaoRepoGenerationContext(config, configFile, "Debug", locator);
+                    }
+                    catch (InvalidOperationException ex)
+                    {
+                        contextMessage = ex.Message;
+                    }
+
+                    string writtenMessage = string.Empty;
+                    try
+                    {
+                        DaoRepoGenerationContext.ResolveTypeAssembly(configFile, "~/.bam/build/Debug/x/net10.0/x.dll", "Debug", locator);
+                    }
+                    catch (InvalidOperationException ex)
+                    {
+                        writtenMessage = ex.Message;
+                    }
+
+                    string elsewhere = DaoRepoGenerationContext.EnsureNotSharedBuildOutput(Path.Combine(SharedOutputLocator.Home, ".bam", "buildings", "x.dll"), SharedOutputLocator.Home);
+                    return new SharedOutcome(contextMessage, writtenMessage, elsewhere);
+                })
+            .TheTest
+            .ShouldPass<SharedOutcome>((because, outcome) =>
+            {
+                because.ItsTrue("a located DLL under ~/.bam/build is refused", outcome.ContextMessage.Contains("bamtk#330"));
+                because.ItsTrue("a config DLL under ~/.bam/build is refused", outcome.WrittenMessage.Contains("bamtk#330"));
+                because.ItsTrue("a sibling folder that only starts with 'build' is allowed", outcome.Elsewhere.EndsWith("x.dll"));
+            })
+            .SoBeHappy()
+            .UnlessItFailed();
+        }
+
+        [UnitTest]
+        public void ResolveAHomeTypeAssemblyFromTheDefaultConfig()
+        {
+            When.A<FileInfo>("resolves ~/ in the default config file (--gsr without --config)",
+                new FileInfo(DaoRepoGenerationConfig.DefaultFilePath),
+                (defaultConfig) => new RelativeOutcome(
+                    DaoRepoGenerationContext.ResolveTypeAssembly(defaultConfig, "~/lib/lib.dll", "Debug", new RecordingTypeAssemblyLocator()),
+                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "lib", "lib.dll")))
+            .TheTest
+            .ShouldPass<RelativeOutcome>((because, outcome) =>
+            {
+                because.ItsTrue($"~/ resolves to the home directory ({outcome.Resolved})", string.Equals(Path.GetFullPath(outcome.Resolved), Path.GetFullPath(outcome.Expected), StringComparison.OrdinalIgnoreCase));
+            })
+            .SoBeHappy()
+            .UnlessItFailed();
+        }
+
         private static DirectoryInfo NewTempDirectory()
         {
             DirectoryInfo dir = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "bamdb-tests", Guid.NewGuid().ToString("N")));
@@ -228,6 +290,18 @@ namespace BamDb.Tests
         private sealed record MsBuildOutcome(string Located, string Expected);
 
         private sealed record RelativeOutcome(string Resolved, string Expected);
+
+        private sealed class SharedOutputLocator : ITypeAssemblyLocator
+        {
+            public static readonly string Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+            public string Locate(FileInfo projectFile, string configuration)
+            {
+                return Path.Combine(Home, ".bam", "build", configuration, "shared", "net10.0", "shared.dll");
+            }
+        }
+
+        private sealed record SharedOutcome(string ContextMessage, string WrittenMessage, string Elsewhere);
 
         private sealed record ScanOutcome(int Count, string Found, string Expected);
 

@@ -38,7 +38,7 @@ namespace BamDb
             ProjectFile = DiscoverProject(configFile);
             ResolvedWriteSourceTo = ResolveWriteSourceTo(configFile, config.WriteSourceTo);
             ResolvedTypeAssembly = ProjectFile != null
-                ? typeAssemblyLocator.Locate(ProjectFile, configuration)
+                ? EnsureNotSharedBuildOutput(typeAssemblyLocator.Locate(ProjectFile, configuration))
                 : ResolveTypeAssembly(configFile, config.TypeAssembly, configuration, typeAssemblyLocator);
         }
 
@@ -108,10 +108,40 @@ namespace BamDb
             string resolved = ResolveConfigTypeAssembly(configFile, typeAssembly);
             if (!string.IsNullOrWhiteSpace(resolved) && resolved.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
             {
-                return typeAssemblyLocator.Locate(new FileInfo(resolved), configuration);
+                resolved = typeAssemblyLocator.Locate(new FileInfo(resolved), configuration);
             }
 
-            return resolved;
+            return EnsureNotSharedBuildOutput(resolved);
+        }
+
+        /// <summary>
+        /// Refuses a type assembly under the account-wide <c>~/.bam/build</c>: every checkout and worktree writes there, so
+        /// the DLL may be another checkout's, stale, or tampered with (bamtk#330). Returns <paramref name="typeAssembly"/>
+        /// when it is elsewhere.
+        /// </summary>
+        public static string EnsureNotSharedBuildOutput(string typeAssembly)
+        {
+            return EnsureNotSharedBuildOutput(typeAssembly, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        }
+
+        /// <summary>
+        /// <see cref="EnsureNotSharedBuildOutput(string)"/> against an explicit home directory.
+        /// </summary>
+        public static string EnsureNotSharedBuildOutput(string typeAssembly, string homeDirectory)
+        {
+            if (string.IsNullOrWhiteSpace(typeAssembly) || string.IsNullOrWhiteSpace(homeDirectory))
+            {
+                return typeAssembly;
+            }
+
+            string shared = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(homeDirectory, ".bam", "build"))) + Path.DirectorySeparatorChar;
+            string full = Path.GetFullPath(typeAssembly);
+            if (full.StartsWith(shared, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException($"TypeAssembly {full} is under the account-shared {shared}, which any checkout or build can overwrite (bamtk#330). Build the project into its own output (remove its OutputPath override) and load that instead.");
+            }
+
+            return typeAssembly;
         }
 
         private static string ResolveWriteSourceTo(FileInfo configFile, string writeSourceTo)
