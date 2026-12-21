@@ -242,17 +242,42 @@ namespace BamDb.Tests
         }
 
         [UnitTest]
-        public void ResolveAHomeTypeAssemblyFromTheDefaultConfig()
+        public void ResolveTheGenerateSchemaRepositoryTypeAssemblyFromItsArguments()
         {
-            When.A<FileInfo>("resolves ~/ in the default config file (--gsr without --config)",
-                new FileInfo(DaoRepoGenerationConfig.DefaultFilePath),
-                (defaultConfig) => new RelativeOutcome(
-                    DaoRepoGenerationContext.ResolveTypeAssembly(defaultConfig, "~/lib/lib.dll", "Debug", new RecordingTypeAssemblyLocator()),
-                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "lib", "lib.dll")))
+            When.A<RecordingTypeAssemblyLocator>("resolves --gsr's TypeAssembly with and without --config and --configuration",
+                new RecordingTypeAssemblyLocator(),
+                (locator) =>
+                {
+                    string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                    string defaultConfigDir = new FileInfo(DaoRepoGenerationConfig.DefaultFilePath).Directory!.FullName;
+
+                    // No --config: ~/ resolves (the bug was skipping resolution, leaving "~/..." for File.Exists).
+                    string noConfigHome = BamDbMenuContainer.ResolveGenerateSchemaRepositoryTypeAssembly(null, null, "~/lib/lib.dll", locator);
+                    // No --config: ../ is relative to the default config file's directory.
+                    string noConfigRelative = BamDbMenuContainer.ResolveGenerateSchemaRepositoryTypeAssembly(null, null, "../lib/lib.dll", locator);
+                    // No --configuration: a project is located in the default configuration.
+                    BamDbMenuContainer.ResolveGenerateSchemaRepositoryTypeAssembly(null, null, "../lib/lib.csproj", locator);
+                    string? defaultConfiguration = locator.Configuration;
+                    // --config and --configuration: the project is relative to that config, in that configuration.
+                    string configFile = Path.Combine(Path.GetTempPath(), "bamdb-tests", "e", "Data", "c.dao-repo-gen.yaml");
+                    string located = BamDbMenuContainer.ResolveGenerateSchemaRepositoryTypeAssembly(configFile, "Release", "../lib/lib.csproj", locator);
+
+                    return new GsrOutcome(
+                        noConfigHome, Path.Combine(home, "lib", "lib.dll"),
+                        noConfigRelative, Path.GetFullPath(Path.Combine(defaultConfigDir, "..", "lib", "lib.dll")),
+                        defaultConfiguration,
+                        located, locator.ProjectPath, locator.Configuration,
+                        Path.GetFullPath(Path.Combine(Path.GetTempPath(), "bamdb-tests", "e", "lib", "lib.csproj")));
+                })
             .TheTest
-            .ShouldPass<RelativeOutcome>((because, outcome) =>
+            .ShouldPass<GsrOutcome>((because, outcome) =>
             {
-                because.ItsTrue($"~/ resolves to the home directory ({outcome.Resolved})", string.Equals(Path.GetFullPath(outcome.Resolved), Path.GetFullPath(outcome.Expected), StringComparison.OrdinalIgnoreCase));
+                because.ItsTrue($"without --config, ~/ is resolved ({outcome.NoConfigHome})", string.Equals(Path.GetFullPath(outcome.NoConfigHome), Path.GetFullPath(outcome.ExpectedHome), StringComparison.OrdinalIgnoreCase));
+                because.ItsTrue($"without --config, ../ is relative to the default config ({outcome.NoConfigRelative})", string.Equals(outcome.NoConfigRelative, outcome.ExpectedRelative, StringComparison.OrdinalIgnoreCase));
+                because.ItsTrue("without --configuration, the project is located in Debug", outcome.DefaultConfiguration == DaoRepoGenerationContext.DefaultConfiguration);
+                because.ItsTrue("with --config, the project is the locator's answer", outcome.Located == RecordingTypeAssemblyLocator.Answer);
+                because.ItsTrue("with --config, the project is relative to that config", string.Equals(outcome.LocatorProject, outcome.ExpectedProject, StringComparison.OrdinalIgnoreCase));
+                because.ItsTrue("with --configuration, the locator is asked for Release", outcome.LocatorConfiguration == "Release");
             })
             .SoBeHappy()
             .UnlessItFailed();
@@ -302,6 +327,8 @@ namespace BamDb.Tests
         }
 
         private sealed record SharedOutcome(string ContextMessage, string WrittenMessage, string Elsewhere);
+
+        private sealed record GsrOutcome(string NoConfigHome, string ExpectedHome, string NoConfigRelative, string ExpectedRelative, string? DefaultConfiguration, string Located, string? LocatorProject, string? LocatorConfiguration, string ExpectedProject);
 
         private sealed record ScanOutcome(int Count, string Found, string Expected);
 
