@@ -47,9 +47,6 @@
     <ProjectReference Include="$(BamFrameworkRoot)bam.server\bam.server\bam.server.csproj" />
     <ProjectReference Include="$(BamFrameworkRoot)bam.shell\bam.shell\bam.shell.csproj" />
   </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="YamlDotNet" Version="16.3.0" />
-  </ItemGroup>
 
   <Target Name="EnsureIntermediatePackDir" BeforeTargets="GenerateNuspec">
     <MakeDir Directories="$(PublishDir)" />

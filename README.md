@@ -86,10 +86,6 @@ public class Course
 - `bam.server`
 - `bam.shell`
 
-### Package References
-
-- `YamlDotNet` 16.3.0
-
 ### Target Framework
 
 - `net10.0` (Exe, packaged as NuGet tool)
