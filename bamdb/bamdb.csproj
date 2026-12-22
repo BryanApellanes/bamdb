@@ -47,8 +47,6 @@
     <ProjectReference Include="$(BamFrameworkRoot)bam.server\bam.server\bam.server.csproj" />
     <ProjectReference Include="$(BamFrameworkRoot)bam.shell\bam.shell\bam.shell.csproj" />
   </ItemGroup>
-  <ItemGroup>
-  </ItemGroup>
 
   <Target Name="EnsureIntermediatePackDir" BeforeTargets="GenerateNuspec">
     <MakeDir Directories="$(PublishDir)" />

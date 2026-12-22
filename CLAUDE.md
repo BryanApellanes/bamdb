@@ -78,7 +78,7 @@ The `submodules/` directory contains 12 Bam Framework git submodules referenced 
 - **Many-to-many:** Cross-reference (Xref) tables
 - **C# features:** ImplicitUsings enabled, Nullable enabled, .NET 8.0
 - **DI pattern:** `ServiceRegistry` fluent API (see `BamDbMenuContainer.Configure()`)
-- **NuGet dependency:** YamlDotNet 16.3.0
+- **NuGet dependencies:** none directly; YAML support (YamlDotNet) arrives through bam.base
 
 ## Docker Database Containers
 
