@@ -119,6 +119,8 @@ UseInheritanceSchema: false
 WarningsAsErrors: true
 ```
 
+`--regenerateAll` builds and loads one project per config. When `TypeAssembly` names a `.csproj`, that project is used, even if the config file sits inside a different project (as the bundled configs below do). When it names a DLL, the project is the nearest `.csproj` walking up from the config file. A named project that doesn't exist is an error for that config (bamdb#9).
+
 ### Bundled Generation Configs
 
 The project ships with several pre-built generation configs in `DaoRepoGenerationConfig/`:
