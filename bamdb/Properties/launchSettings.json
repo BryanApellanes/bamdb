@@ -3,27 +3,27 @@
     "regen-protocol-server": {
       "commandName": "Project",
       "workingDirectory": "$(ProjectDir)",
-      "commandLineArgs": "--gsr --config=./DaoRepoGenerationConfig/bam.protocol.data.server.dao-repo-gen.yaml --o=C:\\\\src\\\\repos\\\\Server1\\\\domains\\\\bam-toolkit.sh\\\\.bam\\\\submodules\\\\bamtk\\\\submodules\\\\bam.protocol\\\\bam.protocol.data\\\\Server\\\\Generated_Dao\n"
+      "commandLineArgs": "--gsr --config=../../bam.protocol/bam.protocol.data/Server/bam.protocol.data.server.dao-repo-gen.yaml"
     },
     "regen-protocol-client": {
       "commandName": "Project",
       "workingDirectory": "$(ProjectDir)",
-      "commandLineArgs": "--gsr --config=./DaoRepoGenerationConfig/bam.protocol.data.client.dao-repo-gen.yaml --o=C:\\\\src\\\\repos\\\\Server1\\\\domains\\\\bam-toolkit.sh\\\\.bam\\\\submodules\\\\bamtk\\\\submodules\\\\bam.protocol\\\\bam.protocol.data\\\\Client\\\\Generated_Dao\n"
+      "commandLineArgs": "--gsr --config=../../bam.protocol/bam.protocol.data/Client/bam.protocol.data.client.dao-repo-gen.yaml"
     },
     "regen-protocol-common": {
       "commandName": "Project",
       "workingDirectory": "$(ProjectDir)",
-      "commandLineArgs": "--gsr --config=./DaoRepoGenerationConfig/bam.protocol.data.common.dao-repo-gen.yaml --o=C:\\\\src\\\\repos\\\\Server1\\\\domains\\\\bam-toolkit.sh\\\\.bam\\\\submodules\\\\bamtk\\\\submodules\\\\bam.protocol\\\\bam.protocol.data\\\\Common\\\\Generated_Dao\n"
+      "commandLineArgs": "--gsr --config=../../bam.protocol/bam.protocol.data/Common/bam.protocol.data.common.dao-repo-gen.yaml"
     },
     "regen-protocol-profile": {
       "commandName": "Project",
       "workingDirectory": "$(ProjectDir)",
-      "commandLineArgs": "--gsr --config=./DaoRepoGenerationConfig/bam.protocol.data.profile.dao-repo-gen.yaml --o=C:\\\\src\\\\repos\\\\Server1\\\\domains\\\\bam-toolkit.sh\\\\.bam\\\\submodules\\\\bamtk\\\\submodules\\\\bam.protocol\\\\bam.protocol.data\\\\Profile\\\\Generated_Dao\n"
+      "commandLineArgs": "--gsr --config=../../bam.protocol/bam.protocol.data/Profile/bam.protocol.data.profile.dao-repo-gen.yaml"
     },
     "regen-protocol-private": {
       "commandName": "Project",
       "workingDirectory": "$(ProjectDir)",
-      "commandLineArgs": "--gsr --config=./DaoRepoGenerationConfig/bam.protocol.data.private.dao-repo-gen.yaml --o=C:\\\\src\\\\repos\\\\Server1\\\\domains\\\\bam-toolkit.sh\\\\.bam\\\\submodules\\\\bamtk\\\\submodules\\\\bam.protocol\\\\bam.protocol.data\\\\Private\\\\Generated_Dao\n"
+      "commandLineArgs": "--gsr --config=../../bam.protocol/bam.protocol.data/Private/bam.protocol.data.private.dao-repo-gen.yaml"
     }
   }
 }

@@ -1,8 +1,0 @@
-﻿TypeAssembly: ../../../bam.protocol/bam.protocol.data/bam.protocol.data.csproj
-SchemaName: PrivateSchema
-FromNamespace: Bam.Protocol.Data.Private
-WriteSourceTo: ../Generated_Dao
-CheckForIds: true
-UseAsync: true
-UseInheritanceSchema: false
-WarningsAsErrors: true

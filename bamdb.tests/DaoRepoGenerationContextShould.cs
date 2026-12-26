@@ -260,6 +260,42 @@ namespace BamDb.Tests
             .UnlessItFailed();
         }
 
+        [UnitTest]
+        public void ResolveABareOrBackslashProjectAgainstTheConfigFile()
+        {
+            When.A<RecordingTypeAssemblyLocator>("resolves lib.csproj and ..\\named\\named.csproj relative to the config, not the current directory (bamdb#9)",
+                new RecordingTypeAssemblyLocator(),
+                (locator) =>
+                {
+                    DirectoryInfo root = NewTempDirectory();
+                    DirectoryInfo host = root.CreateSubdirectory("host");
+                    File.WriteAllText(Path.Combine(host.FullName, "host.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+                    DirectoryInfo configDir = host.CreateSubdirectory("Data");
+                    string beside = Path.Combine(configDir.FullName, "beside.csproj");
+                    File.WriteAllText(beside, "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+                    string named = Path.Combine(root.CreateSubdirectory("named").FullName, "named.csproj");
+                    File.WriteAllText(named, "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+                    FileInfo configFile = new FileInfo(Path.Combine(configDir.FullName, "x.dao-repo-gen.yaml"));
+
+                    DaoRepoGenerationContext bare = new DaoRepoGenerationContext(new DaoRepoGenerationConfig { TypeAssembly = "beside.csproj", WriteSourceTo = "./Generated" }, configFile, "Debug", locator);
+                    DaoRepoGenerationContext backslash = new DaoRepoGenerationContext(new DaoRepoGenerationConfig { TypeAssembly = "..\\..\\named\\named.csproj", WriteSourceTo = "./Generated" }, configFile, "Debug", new RecordingTypeAssemblyLocator());
+                    RecordingTypeAssemblyLocator direct = new RecordingTypeAssemblyLocator();
+                    DaoRepoGenerationContext.ResolveTypeAssembly(configFile, "..\\..\\named\\named.csproj", "Debug", direct);
+                    return new RelativeProjectOutcome(bare.ProjectFile?.FullName, beside, backslash.ProjectFile?.FullName, named, direct.ProjectPath);
+                })
+            .TheTest
+            .ShouldPass<RelativeProjectOutcome>((because, outcome) =>
+            {
+                because.ItsTrue($"a bare project name is the one beside the config ({outcome.Bare})", string.Equals(outcome.Bare, outcome.ExpectedBare, StringComparison.OrdinalIgnoreCase));
+                because.ItsTrue($"a backslash path is relative to the config ({outcome.Backslash})", string.Equals(outcome.Backslash, outcome.ExpectedNamed, StringComparison.OrdinalIgnoreCase));
+                because.ItsTrue($"ResolveTypeAssembly asks the locator about the same project ({outcome.Located})", string.Equals(outcome.Located, outcome.ExpectedNamed, StringComparison.OrdinalIgnoreCase));
+            })
+            .SoBeHappy()
+            .UnlessItFailed();
+        }
+
+        private sealed record RelativeProjectOutcome(string? Bare, string ExpectedBare, string? Backslash, string ExpectedNamed, string? Located);
+
         private sealed record NamedProjectOutcome(string? Project, string ExpectedProject, string? LocatorProject, string ResolvedTypeAssembly, string? DllProject, string HostProject);
 
         [UnitTest]

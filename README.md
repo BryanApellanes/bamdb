@@ -119,20 +119,22 @@ UseInheritanceSchema: false
 WarningsAsErrors: true
 ```
 
-`--regenerateAll` builds and loads one project per config. When `TypeAssembly` names a `.csproj`, that project is used, even if the config file sits inside a different project (as the bundled configs below do). When it names a DLL, the project is the nearest `.csproj` walking up from the config file. A named project that doesn't exist is an error for that config (bamdb#9).
+`--regenerateAll` builds and loads one project per config. When `TypeAssembly` names a `.csproj`, that project is used, even if the config file sits inside a different project. When it names a DLL, the project is the nearest `.csproj` walking up from the config file. A relative project path (`lib.csproj`, `../lib/lib.csproj`, `..\lib\lib.csproj`) is relative to the config file. A named project that doesn't exist is an error for that config (bamdb#9).
 
-### Bundled Generation Configs
+### Where generation configs live
 
-The project ships with several pre-built generation configs in `DaoRepoGenerationConfig/`:
+A config lives with the project whose types it generates from, so its `./Generated_Dao` lands in that project. bamdb ships none of its own (bamdb#9 removed six stale copies). The framework's configs:
 
-| Config File | Schema | Source Namespace |
-|---|---|---|
-| `bam.protocol.data.server.dao-repo-gen.yaml` | ServerSessionSchema | `Bam.Protocol.Data.Server` |
-| `bam.protocol.data.client.dao-repo-gen.yaml` | ClientSchema | `Bam.Protocol.Data.Client` |
-| `bam.protocol.data.common.dao-repo-gen.yaml` | CommonSchema | `Bam.Protocol.Data.Common` |
-| `bam.protocol.data.private.dao-repo-gen.yaml` | PrivateSchema | `Bam.Protocol.Data.Private` |
-| `bam.protocol.data.profile.dao-repo-gen.yaml` | ProfileSchema | `Bam.Protocol.Data.Profile` |
-| `bam.blobs.distributed.dao-repo-gen.yaml` | BlobsDistributed | `Bam.Blobs.Distributed` |
+| Config | Schema |
+|---|---|
+| `bam.protocol/bam.protocol.data/Server/bam.protocol.data.server.dao-repo-gen.yaml` | ServerSessionSchema |
+| `bam.protocol/bam.protocol.data/Client/bam.protocol.data.client.dao-repo-gen.yaml` | ClientSessionSchema |
+| `bam.protocol/bam.protocol.data/Common/bam.protocol.data.common.dao-repo-gen.yaml` | CommonSchema |
+| `bam.protocol/bam.protocol.data/Private/bam.protocol.data.private.dao-repo-gen.yaml` | PrivateSchema |
+| `bam.protocol/bam.protocol.data/Profile/bam.protocol.data.profile.dao-repo-gen.yaml` | ProfileSchema |
+| `bamfs/bam.blobs.distributed/.bam/sh/DaoRepoGenerationConfig.yaml` | DistributedBlobData (run with `--gsr --config=`; `--regenerateAll` only finds `*.dao-repo-gen.yaml`) |
+
+The VS launch profiles (`regen-protocol-*`) point at the bam.protocol configs as bamtk lays out its submodules (`bamdb` beside `bam.protocol`).
 
 ### Generate from Existing Database
 
