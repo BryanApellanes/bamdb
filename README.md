@@ -132,9 +132,11 @@ A config lives with the project whose types it generates from, so its `./Generat
 | `bam.protocol/bam.protocol.data/Common/bam.protocol.data.common.dao-repo-gen.yaml` | CommonSchema |
 | `bam.protocol/bam.protocol.data/Private/bam.protocol.data.private.dao-repo-gen.yaml` | PrivateSchema |
 | `bam.protocol/bam.protocol.data/Profile/bam.protocol.data.profile.dao-repo-gen.yaml` | ProfileSchema |
-| `bamfs/bam.blobs.distributed/.bam/sh/DaoRepoGenerationConfig.yaml` | DistributedBlobData (run with `--gsr --config=`; `--regenerateAll` only finds `*.dao-repo-gen.yaml`) |
+| `bamfs/bam.blobs.distributed/.bam/sh/DaoRepoGenerationConfig.yaml` | DistributedBlobData (regenerate with that folder's `regen-data-access.sh`; `--regenerateAll` only finds `*.dao-repo-gen.yaml`) |
 
-The VS launch profiles (`regen-protocol-*`) point at the bam.protocol configs as bamtk lays out its submodules (`bamdb` beside `bam.protocol`).
+The VS launch profiles (`regen-protocol-*`) run `--regenerateAll` on each `bam.protocol.data/<Schema>` folder as bamtk lays out its submodules (`bamdb` beside `bam.protocol`), so output lands in that schema's `Generated_Dao`.
+
+`--gsr` without `--o` resolves `WriteSourceTo` against the **current directory**, not the config file (bamdb#12): pass `--o`, or use `--regenerateAll`, which resolves `./` against the config.
 
 ### Generate from Existing Database
 

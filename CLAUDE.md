@@ -22,8 +22,10 @@ Build output goes to the project's own `bin/{Configuration}/` (bamtk#330 removed
 
 Generate schema repository from a YAML config:
 ```bash
-dotnet run --project bamdb -- --gsr --config=<path-to>/<config>.dao-repo-gen.yaml [--o=<output-path>] [--configuration=Release]
+dotnet run --project bamdb -- --gsr --config=<path-to>/<config>.dao-repo-gen.yaml --o=<output-path> [--configuration=Release]
 ```
+
+Without `--o`, `--gsr` resolves `WriteSourceTo` against the current directory, not the config (bamdb#12). `--regenerateAll=<dir>` resolves `./` against each config instead.
 
 VS launch profiles in `bamdb/Properties/launchSettings.json` provide preset regen commands (e.g., `regen-protocol-server`).
 

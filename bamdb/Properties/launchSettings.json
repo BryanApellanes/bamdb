@@ -3,27 +3,27 @@
     "regen-protocol-server": {
       "commandName": "Project",
       "workingDirectory": "$(ProjectDir)",
-      "commandLineArgs": "--gsr --config=../../bam.protocol/bam.protocol.data/Server/bam.protocol.data.server.dao-repo-gen.yaml"
+      "commandLineArgs": "--regenerateAll=../../bam.protocol/bam.protocol.data/Server"
     },
     "regen-protocol-client": {
       "commandName": "Project",
       "workingDirectory": "$(ProjectDir)",
-      "commandLineArgs": "--gsr --config=../../bam.protocol/bam.protocol.data/Client/bam.protocol.data.client.dao-repo-gen.yaml"
+      "commandLineArgs": "--regenerateAll=../../bam.protocol/bam.protocol.data/Client"
     },
     "regen-protocol-common": {
       "commandName": "Project",
       "workingDirectory": "$(ProjectDir)",
-      "commandLineArgs": "--gsr --config=../../bam.protocol/bam.protocol.data/Common/bam.protocol.data.common.dao-repo-gen.yaml"
+      "commandLineArgs": "--regenerateAll=../../bam.protocol/bam.protocol.data/Common"
     },
     "regen-protocol-profile": {
       "commandName": "Project",
       "workingDirectory": "$(ProjectDir)",
-      "commandLineArgs": "--gsr --config=../../bam.protocol/bam.protocol.data/Profile/bam.protocol.data.profile.dao-repo-gen.yaml"
+      "commandLineArgs": "--regenerateAll=../../bam.protocol/bam.protocol.data/Profile"
     },
     "regen-protocol-private": {
       "commandName": "Project",
       "workingDirectory": "$(ProjectDir)",
-      "commandLineArgs": "--gsr --config=../../bam.protocol/bam.protocol.data/Private/bam.protocol.data.private.dao-repo-gen.yaml"
+      "commandLineArgs": "--regenerateAll=../../bam.protocol/bam.protocol.data/Private"
     }
   }
 }
