@@ -197,6 +197,108 @@ namespace BamDb.Tests
         }
 
         [UnitTest]
+        public void BuildAndLoadTheProjectTheConfigNamesNotTheOneItSitsIn()
+        {
+            When.A<RecordingTypeAssemblyLocator>("resolves a config hosted under one project whose TypeAssembly names another (bamdb#9)",
+                new RecordingTypeAssemblyLocator(),
+                (locator) =>
+                {
+                    DirectoryInfo root = NewTempDirectory();
+                    DirectoryInfo host = root.CreateSubdirectory("host");
+                    File.WriteAllText(Path.Combine(host.FullName, "host.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+                    DirectoryInfo named = root.CreateSubdirectory("named");
+                    string namedProject = Path.Combine(named.FullName, "named.csproj");
+                    File.WriteAllText(namedProject, "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+                    DirectoryInfo configDir = host.CreateSubdirectory("DaoRepoGenerationConfig");
+                    FileInfo configFile = new FileInfo(Path.Combine(configDir.FullName, "named.dao-repo-gen.yaml"));
+                    DaoRepoGenerationConfig config = new DaoRepoGenerationConfig { TypeAssembly = "../../named/named.csproj", WriteSourceTo = "./Generated" };
+
+                    DaoRepoGenerationContext context = new DaoRepoGenerationContext(config, configFile, "Release", locator);
+                    DaoRepoGenerationContext withDll = new DaoRepoGenerationContext(new DaoRepoGenerationConfig { TypeAssembly = "../../named/bin/named.dll", WriteSourceTo = "./Generated" }, configFile, "Release", new RecordingTypeAssemblyLocator());
+                    return new NamedProjectOutcome(context.ProjectFile?.FullName, namedProject, locator.ProjectPath, context.ResolvedTypeAssembly, withDll.ProjectFile?.FullName, Path.Combine(host.FullName, "host.csproj"));
+                })
+            .TheTest
+            .ShouldPass<NamedProjectOutcome>((because, outcome) =>
+            {
+                because.ItsTrue($"the project is the one the config names ({outcome.Project})", string.Equals(outcome.Project, outcome.ExpectedProject, StringComparison.OrdinalIgnoreCase));
+                because.ItsTrue("the locator is asked about that project, so it's the one built and loaded", string.Equals(outcome.LocatorProject, outcome.ExpectedProject, StringComparison.OrdinalIgnoreCase));
+                because.ItsTrue("the type assembly is that project's output", outcome.ResolvedTypeAssembly == RecordingTypeAssemblyLocator.Answer);
+                because.ItsTrue($"a DLL TypeAssembly still uses the project the config sits in ({outcome.DllProject})", string.Equals(outcome.DllProject, outcome.HostProject, StringComparison.OrdinalIgnoreCase));
+            })
+            .SoBeHappy()
+            .UnlessItFailed();
+        }
+
+        [UnitTest]
+        public void FailClearlyWhenTheNamedProjectIsMissing()
+        {
+            When.A<RecordingTypeAssemblyLocator>("resolves a config whose TypeAssembly names a project that doesn't exist (bamdb#9)",
+                new RecordingTypeAssemblyLocator(),
+                (locator) =>
+                {
+                    DirectoryInfo host = NewTempDirectory();
+                    File.WriteAllText(Path.Combine(host.FullName, "host.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+                    FileInfo configFile = new FileInfo(Path.Combine(host.FullName, "missing.dao-repo-gen.yaml"));
+                    DaoRepoGenerationConfig config = new DaoRepoGenerationConfig { TypeAssembly = "../gone/gone.csproj", WriteSourceTo = "./Generated" };
+                    try
+                    {
+                        DaoRepoGenerationContext context = new DaoRepoGenerationContext(config, configFile, "Debug", locator);
+                        return new MissingOutcome(false, context.ProjectFile?.FullName ?? string.Empty, string.Empty);
+                    }
+                    catch (FileNotFoundException ex)
+                    {
+                        return new MissingOutcome(true, ex.Message, ex.FileName ?? string.Empty);
+                    }
+                })
+            .TheTest
+            .ShouldPass<MissingOutcome>((because, outcome) =>
+            {
+                because.ItsTrue($"it fails rather than falling back to the project the config sits in ({outcome.Message})", outcome.Threw);
+                because.ItsTrue("the error names the missing project", outcome.FileName.EndsWith("gone.csproj", StringComparison.OrdinalIgnoreCase) && outcome.Message.Contains("gone.csproj", StringComparison.Ordinal));
+            })
+            .SoBeHappy()
+            .UnlessItFailed();
+        }
+
+        [UnitTest]
+        public void ResolveABareOrBackslashProjectAgainstTheConfigFile()
+        {
+            When.A<RecordingTypeAssemblyLocator>("resolves lib.csproj and ..\\named\\named.csproj relative to the config, not the current directory (bamdb#9)",
+                new RecordingTypeAssemblyLocator(),
+                (locator) =>
+                {
+                    DirectoryInfo root = NewTempDirectory();
+                    DirectoryInfo host = root.CreateSubdirectory("host");
+                    File.WriteAllText(Path.Combine(host.FullName, "host.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+                    DirectoryInfo configDir = host.CreateSubdirectory("Data");
+                    string beside = Path.Combine(configDir.FullName, "beside.csproj");
+                    File.WriteAllText(beside, "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+                    string named = Path.Combine(root.CreateSubdirectory("named").FullName, "named.csproj");
+                    File.WriteAllText(named, "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+                    FileInfo configFile = new FileInfo(Path.Combine(configDir.FullName, "x.dao-repo-gen.yaml"));
+
+                    DaoRepoGenerationContext bare = new DaoRepoGenerationContext(new DaoRepoGenerationConfig { TypeAssembly = "beside.csproj", WriteSourceTo = "./Generated" }, configFile, "Debug", locator);
+                    DaoRepoGenerationContext backslash = new DaoRepoGenerationContext(new DaoRepoGenerationConfig { TypeAssembly = "..\\..\\named\\named.csproj", WriteSourceTo = "./Generated" }, configFile, "Debug", new RecordingTypeAssemblyLocator());
+                    RecordingTypeAssemblyLocator direct = new RecordingTypeAssemblyLocator();
+                    DaoRepoGenerationContext.ResolveTypeAssembly(configFile, "..\\..\\named\\named.csproj", "Debug", direct);
+                    return new RelativeProjectOutcome(bare.ProjectFile?.FullName, beside, backslash.ProjectFile?.FullName, named, direct.ProjectPath);
+                })
+            .TheTest
+            .ShouldPass<RelativeProjectOutcome>((because, outcome) =>
+            {
+                because.ItsTrue($"a bare project name is the one beside the config ({outcome.Bare})", string.Equals(outcome.Bare, outcome.ExpectedBare, StringComparison.OrdinalIgnoreCase));
+                because.ItsTrue($"a backslash path is relative to the config ({outcome.Backslash})", string.Equals(outcome.Backslash, outcome.ExpectedNamed, StringComparison.OrdinalIgnoreCase));
+                because.ItsTrue($"ResolveTypeAssembly asks the locator about the same project ({outcome.Located})", string.Equals(outcome.Located, outcome.ExpectedNamed, StringComparison.OrdinalIgnoreCase));
+            })
+            .SoBeHappy()
+            .UnlessItFailed();
+        }
+
+        private sealed record RelativeProjectOutcome(string? Bare, string ExpectedBare, string? Backslash, string ExpectedNamed, string? Located);
+
+        private sealed record NamedProjectOutcome(string? Project, string ExpectedProject, string? LocatorProject, string ResolvedTypeAssembly, string? DllProject, string HostProject);
+
+        [UnitTest]
         public void RefuseATypeAssemblyUnderTheSharedBuildFolder()
         {
             When.A<SharedOutputLocator>("resolves to a DLL under ~/.bam/build, through a project and as written",

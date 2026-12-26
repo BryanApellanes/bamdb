@@ -20,10 +20,12 @@ namespace BamDb
         }
 
         /// <summary>
-        /// Resolves the context's paths. When a project file is found walking up from the config file, the type assembly
-        /// is the project's own build output for <paramref name="configuration"/>, as <paramref name="typeAssemblyLocator"/>
-        /// reports it (bamtk#330: never a fixed path pattern, which can name another checkout's or a stale DLL). With no
-        /// project file, the config's TypeAssembly is used as written.
+        /// Resolves the context's paths. The project is the one the config's TypeAssembly names, when it names a
+        /// <c>.csproj</c> (bamdb#9: a config hosted under another project, as bamdb's own are, describes the project it names,
+        /// not the one it sits in); otherwise the one found walking up from the config file. With a project, the type
+        /// assembly is that project's own build output for <paramref name="configuration"/>, as
+        /// <paramref name="typeAssemblyLocator"/> reports it (bamtk#330: never a fixed path pattern, which can name another
+        /// checkout's or a stale DLL). With no project file, the config's TypeAssembly is used as written.
         /// </summary>
         public DaoRepoGenerationContext(DaoRepoGenerationConfig config, FileInfo configFile, string configuration, ITypeAssemblyLocator typeAssemblyLocator)
         {
@@ -35,7 +37,7 @@ namespace BamDb
             OriginalConfig = config;
             ConfigFile = configFile;
             Configuration = configuration;
-            ProjectFile = DiscoverProject(configFile);
+            ProjectFile = NamedProject(configFile, config.TypeAssembly) ?? DiscoverProject(configFile);
             ResolvedWriteSourceTo = ResolveWriteSourceTo(configFile, config.WriteSourceTo);
             ResolvedTypeAssembly = ProjectFile != null
                 ? EnsureNotSharedBuildOutput(typeAssemblyLocator.Locate(ProjectFile, configuration))
@@ -105,13 +107,38 @@ namespace BamDb
         /// </summary>
         public static string ResolveTypeAssembly(FileInfo configFile, string typeAssembly, string configuration, ITypeAssemblyLocator typeAssemblyLocator)
         {
-            string resolved = ResolveConfigTypeAssembly(configFile, typeAssembly);
-            if (!string.IsNullOrWhiteSpace(resolved) && resolved.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
+            if (NamesProject(typeAssembly))
             {
-                resolved = typeAssemblyLocator.Locate(new FileInfo(resolved), configuration);
+                return EnsureNotSharedBuildOutput(typeAssemblyLocator.Locate(new FileInfo(ResolveConfigProject(configFile, typeAssembly)), configuration));
             }
 
-            return EnsureNotSharedBuildOutput(resolved);
+            return EnsureNotSharedBuildOutput(ResolveConfigTypeAssembly(configFile, typeAssembly));
+        }
+
+        /// <summary>
+        /// Resolves a project a config's TypeAssembly names. <c>~/</c> is the home directory, a rooted path is used as is, and
+        /// any other path (<c>lib.csproj</c>, <c>../lib/lib.csproj</c>, <c>..\lib\lib.csproj</c>) is relative to the config
+        /// file's directory, never the current directory: a same-named project there must not be built instead (bamdb#9).
+        /// </summary>
+        public static string ResolveConfigProject(FileInfo configFile, string project)
+        {
+            if (string.IsNullOrWhiteSpace(project))
+            {
+                return project;
+            }
+
+            string normalized = project.Replace('\\', '/');
+            if (normalized.StartsWith("~/"))
+            {
+                return new HomePath(normalized).Resolve();
+            }
+
+            return Path.GetFullPath(Path.Combine(configFile.Directory!.FullName, normalized));
+        }
+
+        private static bool NamesProject(string typeAssembly)
+        {
+            return !string.IsNullOrWhiteSpace(typeAssembly) && typeAssembly.Trim().EndsWith(".csproj", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>
@@ -160,6 +187,27 @@ namespace BamDb
             }
 
             return writeSourceTo;
+        }
+
+        /// <summary>
+        /// The project the config's TypeAssembly names, resolved by <see cref="ResolveConfigProject"/>, or null when it names a
+        /// DLL or nothing. A named project that doesn't exist fails here, rather than falling back to whichever
+        /// project the config file happens to sit under (bamdb#9).
+        /// </summary>
+        public static FileInfo? NamedProject(FileInfo configFile, string typeAssembly)
+        {
+            if (!NamesProject(typeAssembly))
+            {
+                return null;
+            }
+
+            FileInfo project = new FileInfo(ResolveConfigProject(configFile, typeAssembly.Trim()));
+            if (!project.Exists)
+            {
+                throw new FileNotFoundException($"The project {configFile.Name} names as its TypeAssembly doesn't exist: {project.FullName}.", project.FullName);
+            }
+
+            return project;
         }
 
         /// <summary>

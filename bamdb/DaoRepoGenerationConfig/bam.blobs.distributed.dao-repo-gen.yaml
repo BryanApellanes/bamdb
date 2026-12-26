@@ -1,7 +1,0 @@
-﻿TypeAssembly: ../../../bamfs/bam.blobs.distributed/bam.blobs.distributed.csproj
-SchemaName: DistributedBlobData
-FromNamespace: Bam.Blobs.Data.Distributed
-WriteSourceTo: ./Generated.Dao
-CheckForIds: true
-UseAsync: true
-UseInheritanceSchema: false

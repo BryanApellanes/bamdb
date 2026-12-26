@@ -1,7 +1,0 @@
-﻿TypeAssembly: ../../../bam.protocol/bam.protocol.data/bam.protocol.data.csproj
-SchemaName: ProfileSchema
-FromNamespace: Bam.Protocol.Data.Profile
-WriteSourceTo: ./Generated_Dao
-CheckForIds: true
-UseInheritanceSchema: true
-WarningsAsErrors: true

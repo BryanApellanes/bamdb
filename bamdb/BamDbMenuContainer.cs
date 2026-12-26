@@ -113,8 +113,8 @@ namespace BamDb
         }
 
         /// <summary>
-        /// Regenerates all DAO code by recursively scanning for *.dao-repo-gen.yaml files,
-        /// discovering their owning .csproj, building the project, and generating source.
+        /// Regenerates all DAO code by recursively scanning for *.dao-repo-gen.yaml files, building each config's project
+        /// (the .csproj its TypeAssembly names, else the nearest one walking up from the config, bamdb#9), and generating source.
         /// </summary>
         [ConsoleCommand("regenerateAll")]
         [MenuItem]
